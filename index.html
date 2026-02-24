@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instrumen Keusahawanan Tauhidik</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #0f172a; color: white; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .input-field { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 12px; width: 100%; color: white; }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6, #2563eb); transition: all 0.2s; }
+        .btn-primary:active { transform: scale(0.95); }
+        
+        /* Skala Likert Satu Baris */
+        .likert-container { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 4px; width: 100%; overflow-x: auto; padding-bottom: 4px; }
+        .likert-btn { min-width: 28px; height: 32px; flex: 1; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); display: flex; align-items: center; justify-content: center; font-size: 11px; transition: all 0.2s; cursor: pointer; white-space: nowrap; }
+        @media (min-width: 640px) { .likert-btn { font-size: 14px; height: 40px; } }
+        .likert-btn.selected { background: #3b82f6; border-color: #3b82f6; color: white; font-weight: bold; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4); }
+        
+        @media print { .no-print { display: none; } body { background: white; color: black; } .certificate { border: 10px double #333; padding: 40px; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzNpMXR0lqwxXiZkp4V72cTrhT6uLXf53ck31fSBbEAFiUpkXcWAjPpMfEqluJqCnoF/exec"; 
+
+        const QUESTIONS = [
+            { id: 1, text: "Saya menjadikan keesaan Allah sebagai asas dalam pemikiran, niat, dan amalan perniagaan.", type: "pos" },
+            { id: 2, text: "Saya mengukur kejayaan perniagaan hanya berdasarkan keuntungan tanpa mengambil kira keberkatan.", type: "neg" },
+            { id: 3, text: "Saya berniaga dengan niat untuk mendapat keredaan Allah.", type: "pos" },
+            { id: 4, text: "Saya tidak menganggap perniagaan sebagai sebahagian daripada ibadah harian.", type: "neg" },
+            { id: 5, text: "Saya memastikan semua urusan perniagaan bebas daripada riba, penipuan, rasuah, judi, dan unsur haram.", type: "pos" },
+            { id: 6, text: "Saya tidak menitikberatkan kesahihan akad mengikut hukum Islam.", type: "neg" },
+            { id: 7, text: "Saya menepati janji dan mengamalkan kejujuran dalam perniagaan.", type: "pos" },
+            { id: 8, text: "Saya sanggup menipu pelanggan untuk mendapatkan keuntungan.", type: "neg" },
+            { id: 9, text: "Saya berlaku adil dengan menghormati hak pekerja, pembekal, dan pelanggan.", type: "pos" },
+            { id: 10, text: "Saya mengeksploitasi pekerja atau pembekal untuk kepentingan perniagaan.", type: "neg" },
+            { id: 11, text: "Saya menunaikan zakat perniagaan dan memberi sedekah.", type: "pos" },
+            { id: 12, text: "Saya tidak berkongsi sebahagian keuntungan untuk membantu golongan memerlukan.", type: "neg" },
+            { id: 13, text: "Saya berniaga untuk memberi manfaat kepada masyarakat dan alam sekitar.", type: "pos" },
+            { id: 14, text: "Saya mengabaikan kesan perniagaan terhadap masyarakat and alam sekitar.", type: "neg" },
+            { id: 15, text: "Saya berusaha menghasilkan produk dan perkhidmatan yang berkualiti dengan harga berpatutan.", type: "pos" },
+            { id: 16, text: "Saya tidak mengambil berat tentang kualiti produk atau perkhidmatan.", type: "neg" },
+            { id: 17, text: "Saya bersabar menghadapi cabaran perniagaan dan bertawakal kepada Allah setelah berusaha.", type: "pos" },
+            { id: 18, text: "Saya mudah berputus asa dan tidak bergantung kepada Allah apabila menghadapi cabaran.", type: "neg" },
+            { id: 19, text: "Saya berusaha melakukan inovasi yang selaras dengan prinsip Islam.", type: "pos" },
+            { id: 20, text: "Saya sanggup melanggar prinsip Islam demi mencipta inovasi atau keuntungan.", type: "neg" }
+        ];
+
+        const CONSTRUCT_NAMES = [
+            "Berteraskan Tauhid", "Niat sebagai Ibadah", "Patuh Syariah", 
+            "Amanah dan Jujur", "Adil dalam Urusan", "Dermawan & Sedekah", 
+            "Maslahah Ummah", "Kualiti & Ihsan", "Sabar & Tawakal", "Inovasi Beretika"
+        ];
+
+        function App() {
+            const [step, setStep] = useState('login');
+            const [loading, setLoading] = useState(false);
+            const [profile, setProfile] = useState({ nama: '', emel: '', jantina: '', umur: '', institusi: '', negeri: '', no_id: '', phone: 'N/A' });
+            const [answers, setAnswers] = useState(Array(20).fill(0));
+            const [finalResult, setFinalResult] = useState(null);
+            const [adminData, setAdminData] = useState(null);
+            const [adminPass, setAdminPass] = useState('');
+
+            useEffect(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }, [step]);
+
+            const startApp = () => setStep('profile');
+
+            const handleSubmitSurvey = async () => {
+                if (answers.includes(0)) {
+                    alert("Sila jawab semua soalan.");
+                    return;
+                }
+                setLoading(true);
+                try {
+                    const payload = { action: 'submitResponse', data: { profile, answers } };
+                    const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(payload) });
+                    const result = await res.json();
+                    if (result.success) {
+                        setFinalResult(result.data);
+                        setStep('result');
+                    } else {
+                        alert("Gagal menghantar: " + result.message);
+                    }
+                } catch (e) {
+                    alert("Ralat sambungan. Sila cuba lagi.");
+                }
+                setLoading(false);
+            };
+
+            const handleAdminLogin = async () => {
+                if (adminPass === 'admin123') {
+                    setLoading(true);
+                    try {
+                        const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: 'getAdminOverall' }) });
+                        const result = await res.json();
+                        setAdminData(result.data);
+                        setStep('admin_dash');
+                    } catch (e) {
+                        alert("Gagal memuatkan data.");
+                    }
+                    setLoading(false);
+                } else {
+                    alert("Password salah.");
+                }
+            };
+
+            const renderProgress = () => {
+                const answered = answers.filter(a => a !== 0).length;
+                const pct = (answered / 20) * 100;
+                return (
+                    <div className="w-full h-2 bg-gray-700 rounded-full mb-4">
+                        <div className="h-full bg-blue-500 rounded-full transition-all duration-300" style={{width: `${pct}%`}}></div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto min-h-screen p-4 sm:p-8">
+                    {loading && (
+                        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+                            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-blue-500"></div>
+                        </div>
+                    )}
+
+                    {step === 'login' && (
+                        <div className="flex flex-col items-center justify-center py-20 animate-in fade-in zoom-in duration-500">
+                            <div className="bg-blue-600 p-6 rounded-full mb-8 shadow-lg shadow-blue-500/20">
+                                <i data-lucide="shield-check" className="w-16 h-16 text-white"></i>
+                            </div>
+                            <h1 className="text-3xl sm:text-4xl font-extrabold text-center mb-4 tracking-tight">Instrumen Keusahawanan Tauhidik</h1>
+                            <p className="text-gray-400 text-center mb-10 text-lg max-w-lg">Sertai penilaian kendiri untuk mengukur tahap kompetensi keusahawanan anda berteraskan nilai-nilai murni Islam.</p>
+                            
+                            <div className="w-full max-w-xs space-y-4">
+                                <button onClick={startApp} className="w-full btn-primary p-5 rounded-2xl font-bold text-xl shadow-xl shadow-blue-600/30">Mula Sekarang</button>
+                                <button onClick={() => setStep('admin_login')} className="w-full text-sm text-gray-500 hover:text-white transition-colors">Akses Pentadbir (Admin)</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'profile' && (
+                        <div className="space-y-8 animate-in slide-in-from-bottom duration-500">
+                            <div className="border-b border-gray-800 pb-4">
+                                <h2 className="text-2xl font-bold">Maklumat Demografi</h2>
+                                <p className="text-gray-400">Sila isi maklumat anda untuk tujuan analisis dan sijil.</p>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Nama Penuh</label>
+                                    <input type="text" placeholder="Masukkan nama penuh" className="input-field" onChange={e => setProfile({...profile, nama: e.target.value})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Alamat Emel</label>
+                                    <input type="email" placeholder="contoh@emel.com" className="input-field" onChange={e => setProfile({...profile, emel: e.target.value})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">No. Kad Pengenalan / ID</label>
+                                    <input type="text" placeholder="No. IC tanpa tanda (-)" className="input-field" onChange={e => setProfile({...profile, no_id: e.target.value})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Jantina</label>
+                                    <select className="input-field" onChange={e => setProfile({...profile, jantina: e.target.value})}>
+                                        <option value="">Pilih Jantina</option>
+                                        <option value="Lelaki">Lelaki</option>
+                                        <option value="Perempuan">Perempuan</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Umur</label>
+                                    <input type="number" placeholder="Contoh: 25" className="input-field" onChange={e => setProfile({...profile, umur: e.target.value})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Negeri</label>
+                                    <input type="text" placeholder="Contoh: Selangor" className="input-field" onChange={e => setProfile({...profile, negeri: e.target.value})} />
+                                </div>
+                                <div className="md:col-span-2 space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Institusi / Organisasi</label>
+                                    <input type="text" placeholder="Nama organisasi anda" className="input-field" onChange={e => setProfile({...profile, institusi: e.target.value})} />
+                                </div>
+                            </div>
+                            
+                            <button 
+                                onClick={() => {
+                                    if(!profile.nama || !profile.emel) alert("Sila isi sekurang-kurangnya Nama dan Emel.");
+                                    else setStep('survey');
+                                }} 
+                                className="w-full btn-primary p-5 rounded-2xl font-bold text-lg"
+                            >
+                                Mulakan Soal Selidik
+                            </button>
+                        </div>
+                    )}
+
+                    {step === 'survey' && (
+                        <div className="space-y-8 pb-20 animate-in fade-in duration-500">
+                            <div className="sticky top-0 bg-[#0f172a]/95 backdrop-blur-md py-4 z-20 border-b border-gray-800">
+                                {renderProgress()}
+                                <div className="flex justify-between items-center">
+                                    <p className="text-sm font-semibold text-blue-400">Item {answers.filter(a => a!==0).length + 1} daripada 20</p>
+                                    <p className="text-xs text-gray-500 hidden sm:block italic">Pilihan anda disimpan secara automatik</p>
+                                </div>
+                            </div>
+                            
+                            <div className="space-y-6">
+                                {QUESTIONS.map((q, idx) => (
+                                    <div key={q.id} className="glass p-6 sm:p-8 rounded-3xl space-y-6 border border-white/5 hover:border-blue-500/30 transition-colors">
+                                        <p className="font-semibold text-lg sm:text-xl leading-relaxed text-gray-100">{idx + 1}. {q.text}</p>
+                                        
+                                        <div className="space-y-4">
+                                            <div className="flex justify-between text-[10px] sm:text-xs font-bold uppercase tracking-widest text-gray-500">
+                                                <span className="text-red-400/80">Sangat Tidak Setuju (1)</span>
+                                                <span className="text-green-400/80">Sangat Setuju (10)</span>
+                                            </div>
+                                            <div className="likert-container">
+                                                {[1,2,3,4,5,6,7,8,9,10].map(val => (
+                                                    <div 
+                                                        key={val} 
+                                                        onClick={() => {
+                                                            const newAns = [...answers];
+                                                            newAns[idx] = val;
+                                                            setAnswers(newAns);
+                                                        }}
+                                                        className={`likert-btn ${answers[idx] === val ? 'selected' : ''}`}
+                                                    >
+                                                        {val}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <button onClick={handleSubmitSurvey} className="w-full btn-primary p-6 rounded-3xl font-bold text-xl shadow-2xl shadow-blue-600/20">Hantar Semua Jawapan</button>
+                        </div>
+                    )}
+
+                    {step === 'result' && finalResult && (
+                        <div className="space-y-10 animate-in zoom-in duration-700 max-w-2xl mx-auto">
+                            <div className="text-center space-y-4">
+                                <h2 className="text-gray-400 uppercase tracking-widest text-sm font-bold">Hasil Penilaian Anda</h2>
+                                <div className="relative inline-block">
+                                    <div className="text-7xl sm:text-8xl font-black text-blue-500">{finalResult.percentage}%</div>
+                                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-20 h-1 bg-blue-500/30 rounded-full"></div>
+                                </div>
+                                <div className="pt-2">
+                                    <span className={`px-6 py-2 rounded-full text-sm font-bold tracking-wide uppercase ${
+                                        finalResult.interpretation === 'Tinggi' ? 'bg-green-500/20 text-green-400' : 
+                                        finalResult.interpretation === 'Baik' ? 'bg-blue-500/20 text-blue-400' : 'bg-yellow-500/20 text-yellow-400'
+                                    }`}>
+                                        Interpretasi: {finalResult.interpretation}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="glass p-8 rounded-3xl space-y-6">
+                                <h3 className="font-bold text-lg flex items-center gap-2">
+                                    <i data-lucide="bar-chart-3" className="w-5 h-5 text-blue-400"></i>
+                                    Pecahan Kompetensi
+                                </h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-6">
+                                    {finalResult.constructs && finalResult.constructs.map((val, i) => (
+                                        <div key={i} className="space-y-2">
+                                            <div className="flex justify-between text-xs font-medium">
+                                                <span className="text-gray-400">{CONSTRUCT_NAMES[i]}</span>
+                                                <span className="text-white">{((val/10)*100).toFixed(0)}%</span>
+                                            </div>
+                                            <div className="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                                                <div className="h-full bg-blue-500" style={{width: `${(val/10)*100}%`}}></div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row gap-4 no-print">
+                                <button onClick={() => setStep('certificate')} className="flex-1 bg-white text-black p-5 rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-gray-200 transition-colors">
+                                    <i data-lucide="award" className="w-6 h-6"></i> Jana Sijil Saya
+                                </button>
+                                <button onClick={() => window.location.reload()} className="flex-1 glass p-5 rounded-2xl font-bold text-gray-300 hover:bg-white/10 transition-colors">Ulang Ujian</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'certificate' && (
+                        <div className="bg-white p-8 sm:p-16 rounded-lg shadow-2xl text-black border-[16px] border-double border-gray-200 certificate max-w-4xl mx-auto my-10">
+                            <div className="text-center space-y-10">
+                                <div className="uppercase tracking-[6px] text-sm font-black text-blue-700">Sijil Penghargaan</div>
+                                <div className="space-y-2">
+                                    <h1 className="text-3xl sm:text-4xl font-serif font-bold">Instrumen Keusahawanan Tauhidik</h1>
+                                    <p className="text-gray-500 italic text-sm">Empowering Values, Driven by Faith</p>
+                                </div>
+                                <div className="w-24 h-px bg-gray-300 mx-auto"></div>
+                                <p className="italic font-serif text-lg">Dengan ini disahkan bahawa</p>
+                                <h2 className="text-4xl sm:text-5xl font-bold uppercase decoration-blue-600 underline underline-offset-8 decoration-2">{profile.nama || finalResult?.nama}</h2>
+                                <p className="max-w-md mx-auto text-base leading-relaxed text-gray-700">Telah berjaya melengkapkan penilaian kompetensi kendiri di bawah kerangka Keusahawanan Tauhidik dengan jayanya.</p>
+                                <div className="grid grid-cols-2 gap-10 text-xs mt-20 pt-10 border-t border-gray-100">
+                                    <div className="text-left space-y-1">
+                                        <p className="text-gray-400 uppercase font-bold tracking-tighter">Tarikh Penilaian</p>
+                                        <p className="font-bold text-sm">{new Date().toLocaleDateString('ms-MY', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                                    </div>
+                                    <div className="text-right space-y-1">
+                                        <p className="text-gray-400 uppercase font-bold tracking-tighter">ID Pengesahan</p>
+                                        <p className="font-bold text-sm">{finalResult?.no_sijil}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="mt-16 no-print flex flex-col sm:flex-row gap-4">
+                                <button onClick={() => window.print()} className="flex-1 btn-primary text-white p-4 rounded-xl font-bold flex items-center justify-center gap-2">
+                                    <i data-lucide="printer" className="w-5 h-5"></i> Cetak Sekarang
+                                </button>
+                                <button onClick={() => setStep('result')} className="flex-1 border border-gray-300 py-4 rounded-xl font-bold">Kembali</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'admin_login' && (
+                        <div className="py-20 space-y-8 max-w-xs mx-auto animate-in zoom-in duration-300">
+                            <h2 className="text-3xl font-bold text-center">Log Masuk Admin</h2>
+                            <div className="space-y-4">
+                                <input 
+                                    type="password" placeholder="Masukkan kata laluan" 
+                                    className="input-field text-center" 
+                                    value={adminPass} onChange={e => setAdminPass(e.target.value)} 
+                                />
+                                <button onClick={handleAdminLogin} className="w-full btn-primary p-4 rounded-xl font-bold">Masuk Dashboard</button>
+                                <button onClick={() => setStep('login')} className="w-full text-gray-500 hover:text-white text-sm">Batal</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'admin_dash' && adminData && (
+                        <div className="space-y-8 pb-20 animate-in fade-in duration-500">
+                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                <h2 className="text-2xl font-bold">Dashboard Pentadbiran</h2>
+                                <button onClick={() => setStep('login')} className="px-4 py-2 bg-red-500/10 text-red-400 rounded-lg text-sm font-bold border border-red-500/20">Log Keluar</button>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                                <div className="glass p-6 rounded-3xl">
+                                    <p className="text-xs text-gray-400 uppercase font-bold tracking-widest mb-1">Total Responden</p>
+                                    <p className="text-4xl font-black">{adminData.total}</p>
+                                </div>
+                                <div className="glass p-6 rounded-3xl sm:col-span-2">
+                                    <p className="text-xs text-gray-400 uppercase font-bold tracking-widest mb-1">Purata Skor Keseluruhan</p>
+                                    <p className="text-4xl font-black text-blue-400">{adminData.avgOverall}%</p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                <div className="glass p-8 rounded-3xl space-y-4">
+                                    <h3 className="font-bold flex items-center gap-2">
+                                        <i data-lucide="pie-chart" className="w-5 h-5"></i> Taburan Tahap
+                                    </h3>
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-center text-sm">
+                                            <span className="text-green-400">Tinggi (80-100)</span>
+                                            <span className="font-mono bg-green-500/10 px-2 py-1 rounded">{adminData.dist?.tinggi}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center text-sm">
+                                            <span className="text-blue-400">Baik (60-79)</span>
+                                            <span className="font-mono bg-blue-500/10 px-2 py-1 rounded">{adminData.dist?.baik}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center text-sm">
+                                            <span className="text-yellow-400">Sederhana (40-59)</span>
+                                            <span className="font-mono bg-yellow-500/10 px-2 py-1 rounded">{adminData.dist?.sederhana}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center text-sm">
+                                            <span className="text-red-400">Rendah (&lt;40)</span>
+                                            <span className="font-mono bg-red-500/10 px-2 py-1 rounded">{adminData.dist?.rendah}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="glass p-8 rounded-3xl space-y-4">
+                                    <h3 className="font-bold flex items-center gap-2">
+                                        <i data-lucide="users" className="w-5 h-5"></i> Responden Terkini
+                                    </h3>
+                                    <div className="space-y-3 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                                        {adminData.list?.map((item, i) => (
+                                            <div key={i} className="flex justify-between items-center p-3 rounded-xl bg-white/5 border border-white/5">
+                                                <div className="max-w-[150px]">
+                                                    <p className="font-bold text-xs truncate uppercase">{item.nama}</p>
+                                                    <p className="text-[10px] text-gray-500">{new Date(item.date).toLocaleDateString()}</p>
+                                                </div>
+                                                <span className={`text-xs font-black ${item.score >= 80 ? 'text-green-400' : item.score >= 60 ? 'text-blue-400' : 'text-yellow-400'}`}>
+                                                    {item.score}%
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
